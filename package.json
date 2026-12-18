@@ -1,0 +1,12 @@
+{
+  "name": "secret-santa-sorted",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A festive Secret Santa app on AWS Lambda, API Gateway and DynamoDB (WeMakeDevs Winter Hacks 2026)",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node --test tests/"
+  },
+  "license": "MIT"
+}

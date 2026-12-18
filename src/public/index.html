@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa, Sorted</title>
+<meta name="description" content="Run a Secret Santa for your hostel, office or family in two minutes. Fair draw, private wishlists, no sign-up.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<style>
+  :root {
+    --bg: #0f2a22; --bg2: #143a2f; --card: #fffaf2; --ink: #23201c; --muted: #6b645b;
+    --red: #b3261e; --red-dark: #8c1d17; --gold: #e0a93b; --green: #1f6b4f; --line: #e8dfd1;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 60%) fixed;
+    min-height: 100vh;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .flake { position: absolute; top: -10px; color: #fff; opacity: .7; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh) translateX(var(--drift)); } }
+  @media (prefers-reduced-motion: reduce) { #snow { display: none; } }
+
+  main { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; color: #f3ead9; margin-bottom: 20px; }
+  header.top a { color: inherit; text-decoration: none; font-weight: 700; font-size: 1.1rem; }
+  header.top small { opacity: .7; }
+
+  .hero { color: #fff8ec; text-align: center; padding: 24px 8px 28px; }
+  .hero h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 8px; line-height: 1.1; }
+  .hero p { margin: 0 auto; max-width: 520px; opacity: .85; font-size: 1.1rem; }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .card h2 { margin: 0 0 12px; font-size: 1.2rem; }
+  .card h2 .count { color: var(--muted); font-weight: 400; }
+  .muted { color: var(--muted); }
+  .small { font-size: .9rem; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .step { background: rgba(255,250,242,.08); color: #f3ead9; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius); padding: 14px; }
+  .step b { display: block; color: var(--gold); }
+
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label .opt { font-weight: 400; color: var(--muted); }
+  input, textarea, select {
+    width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #d6cbb9; border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 3px solid rgba(224,169,59,.5); border-color: var(--gold); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+
+  button, .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer;
+    background: var(--red); color: #fff; text-decoration: none;
+  }
+  button:hover, .btn:hover { background: var(--red-dark); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.secondary, .btn.secondary { background: #efe6d6; color: var(--ink); }
+  button.secondary:hover, .btn.secondary:hover { background: #e4d8c3; }
+  button.green, .btn.green { background: var(--green); }
+  button.link { background: none; color: var(--red); padding: 4px 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+  .copy { display: flex; gap: 8px; }
+  .copy input { font-family: ui-monospace, monospace; font-size: .85rem; }
+
+  ul.people { list-style: none; padding: 0; margin: 0; }
+  ul.people li { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  ul.people li:last-child { border-bottom: 0; }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #efe6d6; color: var(--muted); margin-left: 6px; }
+  .tag.ok { background: #dcefe5; color: var(--green); }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .pill { background: rgba(255,250,242,.12); color: #f3ead9; border-radius: 99px; padding: 4px 12px; font-size: .9rem; }
+  .title { color: #fff8ec; margin: 0 0 16px; }
+  .title h1 { margin: 0; font-size: 1.9rem; }
+  .note { white-space: pre-wrap; }
+
+  .gift { text-align: center; padding: 28px 20px; }
+  .box { width: 140px; height: 120px; margin: 10px auto 18px; position: relative; cursor: pointer; transition: transform .2s; }
+  .box:hover { transform: rotate(-3deg) scale(1.03); }
+  .box .base { position: absolute; bottom: 0; left: 10px; right: 10px; height: 85px; background: var(--red); border-radius: 6px; }
+  .box .lid { position: absolute; top: 12px; left: 0; right: 0; height: 28px; background: var(--red-dark); border-radius: 6px; transition: transform .6s ease; }
+  .box .ribbon { position: absolute; top: 12px; bottom: 0; left: 50%; width: 18px; margin-left: -9px; background: var(--gold); }
+  .box.open .lid { transform: translateY(-50px) rotate(-18deg); }
+  .reveal { animation: pop .5s ease; }
+  .reveal .who { font-size: 2.2rem; font-weight: 800; color: var(--red); margin: 4px 0 12px; }
+  .wish { text-align: left; background: #fff; border: 1px dashed #d6cbb9; border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .banner { border-radius: 10px; padding: 10px 14px; margin-top: 12px; }
+  .banner.info { background: #fdf3dc; }
+  .banner.good { background: #dcefe5; }
+  .progress { height: 10px; background: #efe6d6; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; background: var(--green); transition: width .4s; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: #23201c; color: #fff;
+    padding: 10px 18px; border-radius: 10px; transition: transform .25s; z-index: 10; max-width: 90vw; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.err { background: var(--red); }
+  footer { text-align: center; color: #f3ead9; opacity: .6; font-size: .85rem; margin-top: 24px; }
+  .spinner { color: #f3ead9; text-align: center; padding: 40px; }
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<main>
+  <header class="top"><a href="#/">🎁 Secret Santa, Sorted</a><small>Winter Hacks 2026</small></header>
+  <div id="app"><div class="spinner">Loading…</div></div>
+  <footer>Runs on AWS Lambda, API Gateway and DynamoDB · No sign-up, no ads · Groups delete themselves after 120 days</footer>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const app = document.getElementById('app');
+  const BASE = location.origin + location.pathname;
+
+  // ---------- tiny helpers ----------
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else if (k === 'style') el.setAttribute('style', v);
+      else if (k === 'value') el.value = v;
+      else if (k in el && typeof v !== 'string') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of children.flat()) {
+      if (c == null || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+
+  let toastTimer;
+  function toast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show' + (isError ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = ''; }, 3200);
+  }
+
+  async function api(method, path, body, headers) {
+    const res = await fetch('/api' + path, {
+      method,
+      headers: { 'content-type': 'application/json', ...(headers || {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  }
+
+  const store = {
+    get(gid) { try { return JSON.parse(localStorage.getItem('santa:' + gid)) || {}; } catch { return {}; } },
+    set(gid, patch) { localStorage.setItem('santa:' + gid, JSON.stringify({ ...store.get(gid), ...patch })); },
+    all() {
+      const out = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('santa:')) out.push({ id: k.slice(6), ...store.get(k.slice(6)) });
+      }
+      return out;
+    },
+  };
+  const memberHeader = (gid) => { const c = store.get(gid); return { 'x-member': c.memberId + '.' + c.memberToken }; };
+  const adminHeader = (gid) => ({ 'x-admin-token': store.get(gid).adminToken || '' });
+
+  const links = {
+    invite: (gid) => `${BASE}#/g/${gid}`,
+    me: (gid) => { const c = store.get(gid); return `${BASE}#/g/${gid}/me/${c.memberId}.${c.memberToken}`; },
+    admin: (gid) => `${BASE}#/g/${gid}/admin/${store.get(gid).adminToken}`,
+  };
+
+  function fmtDate(d) {
+    if (!d) return '';
+    return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function daysLeft(d) {
+    if (!d) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.round((new Date(d + 'T00:00:00') - today) / 86400000);
+  }
+  function countdown(d) {
+    const n = daysLeft(d);
+    if (n == null) return null;
+    if (n > 1) return `${n} days to go`;
+    if (n === 1) return 'Tomorrow!';
+    if (n === 0) return 'Today! 🎉';
+    return 'Exchange done';
+  }
+
+  function copyBox(value, label) {
+    const input = h('input', { value, readOnly: true, 'aria-label': label, onfocus: (e) => e.target.select() });
+    return h('div', { class: 'copy' }, input,
+      h('button', { class: 'secondary', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(value); } catch { input.select(); document.execCommand('copy'); }
+        toast('Copied!');
+      } }, 'Copy'));
+  }
+
+  function groupTitle(g) {
+    return h('div', { class: 'title' },
+      h('h1', {}, g.name),
+      h('div', { class: 'meta' },
+        g.budget && h('span', { class: 'pill' }, '💰 Budget ' + g.budget),
+        g.exchangeDate && h('span', { class: 'pill' }, '📅 ' + fmtDate(g.exchangeDate)),
+        g.exchangeDate && h('span', { class: 'pill' }, '⏳ ' + countdown(g.exchangeDate)),
+        h('span', { class: 'pill' }, '👥 ' + g.members.length + (g.members.length === 1 ? ' person' : ' people'))));
+  }
+
+  function peopleList(g, extra) {
+    return h('ul', { class: 'people' }, g.members.map((m) =>
+      h('li', {}, h('span', {}, m.name, m.hasWishlist ? h('span', { class: 'tag ok' }, 'wishlist ✓') : h('span', { class: 'tag' }, 'no wishlist yet')),
+        extra ? extra(m) : null)));
+  }
+
+  function busy(button, fn) {
+    return async (e) => {
+      if (e) e.preventDefault();
+      button.disabled = true;
+      try { await fn(); } catch (err) { toast(err.message, true); } finally { button.disabled = false; }
+    };
+  }
+
+  function render(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0); }
+  function showError(msg) {
+    render(h('div', { class: 'card' }, h('h2', {}, 'Hmm, that didn\'t work'), h('p', {}, msg),
+      h('a', { class: 'btn', href: '#/' }, 'Back to start')));
+  }
+
+  // ---------- pages ----------
+  function homePage() {
+    const name = h('input', { required: true, maxLength: 60, placeholder: 'Hostel Block C Secret Santa', id: 'gname' });
+    const organiser = h('input', { required: true, maxLength: 40, placeholder: 'Priya', id: 'oname' });
+    const budget = h('input', { maxLength: 30, placeholder: '₹500', id: 'budget' });
+    const date = h('input', { type: 'date', id: 'gdate' });
+    const note = h('textarea', { maxLength: 300, placeholder: 'Gifts under the tree in the common room after dinner 🎄', id: 'gnote', style: 'min-height:60px' });
+    const wish = h('textarea', { maxLength: 1000, placeholder: 'Books (any Murakami), a warm scarf, filter coffee…', id: 'owish' });
+    const submit = h('button', { type: 'submit' }, 'Create my Secret Santa 🎄');
+
+    const form = h('form', {},
+      h('label', { for: 'gname' }, 'Group name'), name,
+      h('div', { class: 'row' },
+        h('div', {}, h('label', { for: 'oname' }, 'Your name'), organiser),
+        h('div', {}, h('label', { for: 'budget' }, 'Budget ', h('span', { class: 'opt' }, '(optional)')), budget)),
+      h('div', { class: 'row' },
+        h('div', {}, h('label', { for: 'gdate' }, 'Gift exchange day ', h('span', { class: 'opt' }, '(optional)')), date),
+        h('div', {}, h('label', { for: 'gnote' }, 'Note for everyone ', h('span', { class: 'opt' }, '(optional)')), note)),
+      h('label', { for: 'owish' }, 'Your wishlist ', h('span', { class: 'opt' }, '(helps whoever draws you)')), wish,
+      h('div', { class: 'actions' }, submit));
+
+    form.addEventListener('submit', busy(submit, async () => {
+      const r = await api('POST', '/groups', {
+        name: name.value, organiserName: organiser.value, budget: budget.value,
+        exchangeDate: date.value, note: note.value, wishlist: wish.value,
+      });
+      store.set(r.groupId, { adminToken: r.adminToken, memberId: r.memberId, memberToken: r.memberToken, groupName: name.value.trim(), mine: organiser.value.trim() });
+      location.hash = `#/g/${r.groupId}/admin`;
+      toast('Group created! Now invite people.');
+    }));
+
+    const mine = store.all().filter((g) => g.groupName);
+    render(
+      h('section', { class: 'hero' },
+        h('h1', {}, 'Secret Santa, sorted. 🎅'),
+        h('p', {}, 'Run a gift exchange for your hostel, office or family in two minutes. A fair draw, private wishlists, and nobody — not even the organiser — sees who got whom.')),
+      h('div', { class: 'steps' },
+        h('div', { class: 'step' }, h('b', {}, '1. Create'), 'Name your group, set a budget and a date.'),
+        h('div', { class: 'step' }, h('b', {}, '2. Invite'), 'Share one link on WhatsApp. Friends add their name and wishlist.'),
+        h('div', { class: 'step' }, h('b', {}, '3. Draw'), 'One tap. Everyone opens their own link to unwrap their match.')),
+      mine.length ? h('div', { class: 'card' }, h('h2', {}, 'Your groups on this device'),
+        h('ul', { class: 'people' }, mine.map((g) => h('li', {},
+          h('span', {}, g.groupName, g.adminToken ? h('span', { class: 'tag' }, 'organiser') : null),
+          h('span', {},
+            g.adminToken ? h('a', { class: 'btn secondary', href: `#/g/${g.id}/admin`, style: 'margin-right:6px' }, 'Manage') : null,
+            h('a', { class: 'btn', href: `#/g/${g.id}/me` }, 'My page')))))) : null,
+      h('div', { class: 'card' }, h('h2', {}, 'Start a new Secret Santa'), form));
+  }
+
+  async function joinPage(gid) {
+    const g = await api('GET', `/groups/${gid}`);
+    const c = store.get(gid);
+    let body;
+    if (c.memberId) {
+      body = h('div', { class: 'card' }, h('h2', {}, `You're in, ${c.mine || 'friend'}! 🎉`),
+        h('p', {}, g.drawn ? 'Names have been drawn. Go see who you\'re gifting!' : 'Waiting for the organiser to draw names. You can update your wishlist meanwhile.'),
+        h('a', { class: 'btn', href: `#/g/${gid}/me` }, 'Open my page'));
+    } else if (g.drawn) {
+      body = h('div', { class: 'card' }, h('h2', {}, 'Names are already drawn'),
+        h('p', {}, 'This group has already drawn names. Ask the organiser to reset the draw if you should be in it.'));
+    } else {
+      const name = h('input', { required: true, maxLength: 40, id: 'jname', placeholder: 'Your name' });
+      const wish = h('textarea', { maxLength: 1000, id: 'jwish', placeholder: 'What would make your winter? Books, socks, a plant, sweets…' });
+      const submit = h('button', { type: 'submit' }, 'Join the exchange 🎁');
+      const form = h('form', {},
+        h('label', { for: 'jname' }, 'Your name'), name,
+        h('label', { for: 'jwish' }, 'Your wishlist ', h('span', { class: 'opt' }, '(only your Secret Santa will see it)')), wish,
+        h('div', { class: 'actions' }, submit));
+      form.addEventListener('submit', busy(submit, async () => {
+        const r = await api('POST', `/groups/${gid}/members`, { name: name.value, wishlist: wish.value });
+        store.set(gid, { memberId: r.memberId, memberToken: r.memberToken, groupName: g.name, mine: name.value.trim() });
+        location.hash = `#/g/${gid}/me`;
+        toast('You\'re in! Save your private link.');
+      }));
+      body = h('div', { class: 'card' }, h('h2', {}, 'Join this Secret Santa'), form);
+    }
+    render(groupTitle(g),
+      g.note ? h('div', { class: 'card note' }, g.note) : null,
+      body,
+      h('div', { class: 'card' }, h('h2', {}, 'Who\'s in ', h('span', { class: 'count' }, `(${g.members.length})`)), peopleList(g)));
+  }
+
+  async function mePage(gid) {
+    const c = store.get(gid);
+    if (!c.memberId) { location.replace(`#/g/${gid}`); return; }
+    const data = await api('GET', `/groups/${gid}/me`, null, memberHeader(gid));
+    const { group: g, me, receiver } = data;
+    store.set(gid, { groupName: g.name, mine: me.name });
+
+    let giftCard;
+    if (receiver) {
+      const slot = h('div');
+      const box = h('div', { class: 'box', role: 'button', tabindex: '0', 'aria-label': 'Unwrap to see who you are gifting' },
+        h('div', { class: 'base' }), h('div', { class: 'lid' }), h('div', { class: 'ribbon' }));
+      const reveal = () => {
+        if (box.classList.contains('open')) return;
+        box.classList.add('open');
+        setTimeout(() => {
+          slot.replaceChildren(h('div', { class: 'reveal' },
+            h('div', { class: 'muted' }, 'You are Secret Santa for'),
+            h('div', { class: 'who' }, receiver.name),
+            receiver.wishlist ? h('div', {}, h('div', { class: 'muted small', style: 'text-align:left;margin-bottom:4px' }, `${receiver.name}'s wishlist`), h('div', { class: 'wish' }, receiver.wishlist))
+                              : h('p', { class: 'muted' }, `${receiver.name} hasn't written a wishlist yet. Check back later!`),
+            g.budget ? h('p', { class: 'small muted' }, 'Budget: ' + g.budget) : null,
+            readyToggle()));
+          box.remove();
+          hint.remove();
+        }, 550);
+      };
+      box.addEventListener('click', reveal);
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveal(); } });
+      const hint = h('p', { class: 'muted' }, 'Tap the present to unwrap. Make sure nobody is looking over your shoulder! 👀');
+      giftCard = h('div', { class: 'card gift' }, h('h2', {}, `Hi ${me.name}, names are drawn! 🎅`), box, hint, slot);
+    } else {
+      giftCard = h('div', { class: 'card gift' }, h('h2', {}, `Hi ${me.name}! You're in. 🎄`),
+        h('p', {}, 'The organiser hasn\'t drawn names yet. Come back to this page after the draw to unwrap your match.'),
+        h('p', { class: 'muted small' }, 'Tip: bookmark this page, or copy your private link below.'));
+    }
+
+    function readyToggle() {
+      const b = h('button', { class: me.giftReady ? 'green' : 'secondary', type: 'button', style: 'margin-top:12px' },
+        me.giftReady ? '✓ Gift is ready' : 'Mark my gift as ready');
+      b.addEventListener('click', busy(b, async () => {
+        const r = await api('PUT', `/groups/${gid}/me`, { giftReady: !me.giftReady }, memberHeader(gid));
+        me.giftReady = r.me.giftReady;
+        b.className = me.giftReady ? 'green' : 'secondary';
+        b.textContent = me.giftReady ? '✓ Gift is ready' : 'Mark my gift as ready';
+        toast(me.giftReady ? 'Nice! The organiser sees one more gift ready (not who it\'s for).' : 'Marked as not ready.');
+      }));
+      return b;
+    }
+
+    const wish = h('textarea', { maxLength: 1000, id: 'mwish', value: me.wishlist, placeholder: 'Books, socks, a plant, sweets…' });
+    const save = h('button', { type: 'submit', class: 'green' }, 'Save wishlist');
+    const wishForm = h('form', {}, h('label', { for: 'mwish' }, 'Only your Secret Santa will see this.'), wish, h('div', { class: 'actions' }, save));
+    wishForm.addEventListener('submit', busy(save, async () => {
+      await api('PUT', `/groups/${gid}/me`, { wishlist: wish.value }, memberHeader(gid));
+      toast('Wishlist saved 🎁');
+    }));
+
+    render(groupTitle(g),
+      g.note ? h('div', { class: 'card note' }, g.note) : null,
+      giftCard,
+      h('div', { class: 'card' }, h('h2', {}, 'My wishlist'), wishForm),
+      h('div', { class: 'card' }, h('h2', {}, 'My private link'),
+        h('p', { class: 'small muted' }, 'Use this to open your page on another phone or laptop. Don\'t share it: anyone with it can see who you\'re gifting.'),
+        copyBox(links.me(gid), 'Your private link'),
+        c.adminToken ? h('div', { class: 'actions' }, h('a', { class: 'btn secondary', href: `#/g/${gid}/admin` }, 'Back to organiser view')) : null),
+      h('div', { class: 'card' }, h('h2', {}, 'Who\'s in ', h('span', { class: 'count' }, `(${g.members.length})`)), peopleList(g)));
+  }
+
+  async function adminPage(gid) {
+    const c = store.get(gid);
+    if (!c.adminToken) { showError('You need the organiser link to manage this group.'); return; }
+    const g = await api('GET', `/groups/${gid}/admin`, null, adminHeader(gid));
+    store.set(gid, { groupName: g.name });
+    const nameOf = (id) => (g.members.find((m) => m.id === id) || {}).name || '?';
+    const reload = () => adminPage(gid).catch((e) => toast(e.message, true));
+
+    const invite = links.invite(gid);
+    const waText = `🎅 Join our Secret Santa "${g.name}"${g.budget ? ` (budget ${g.budget})` : ''}! Add your name and wishlist here: ${invite}`;
+    const inviteCard = h('div', { class: 'card' }, h('h2', {}, '1. Invite people'),
+      h('p', { class: 'small muted' }, 'Send this link to everyone taking part. They add their name and wishlist.'),
+      copyBox(invite, 'Invite link'),
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn green', href: 'https://wa.me/?text=' + encodeURIComponent(waText), target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'),
+        navigator.share ? h('button', { class: 'secondary', type: 'button', onclick: () => navigator.share({ title: g.name, text: waText }).catch(() => {}) }, 'Share…') : null));
+
+    const peopleCard = h('div', { class: 'card' },
+      h('h2', {}, '2. People ', h('span', { class: 'count' }, `(${g.members.length})`)),
+      peopleList(g, g.drawn ? null : (m) => m.id === c.memberId ? h('span', { class: 'tag' }, 'you') :
+        h('button', { class: 'link', type: 'button', 'aria-label': 'Remove ' + m.name, onclick: async (e) => {
+          if (!confirm(`Remove ${m.name} from the group?`)) return;
+          e.target.disabled = true;
+          try { await api('DELETE', `/groups/${gid}/members/${m.id}`, null, adminHeader(gid)); toast(m.name + ' removed'); reload(); }
+          catch (err) { toast(err.message, true); e.target.disabled = false; }
+        } }, 'Remove')),
+      g.members.length < 3 ? h('div', { class: 'banner info small' }, 'You need at least 3 people to draw names.') : null);
+
+    // exclusions: pairs who should not draw each other
+    const options = () => g.members.map((m) => h('option', { value: m.id }, m.name));
+    const a = h('select', { 'aria-label': 'First person' }, options());
+    const b = h('select', { 'aria-label': 'Second person' }, options());
+    if (g.members[1]) b.value = g.members[1].id;
+    const saveExclusions = async (list) => {
+      const r = await api('PUT', `/groups/${gid}/exclusions`, { exclusions: list }, adminHeader(gid));
+      g.exclusions = r.exclusions;
+      reload();
+    };
+    const addBtn = h('button', { class: 'secondary', type: 'button' }, 'Add');
+    addBtn.addEventListener('click', busy(addBtn, async () => {
+      if (a.value === b.value) throw new Error('Pick two different people.');
+      await saveExclusions([...g.exclusions, [a.value, b.value]]);
+      toast('Saved. They won\'t draw each other.');
+    }));
+    const exclCard = h('div', { class: 'card' },
+      h('h2', {}, '3. Who shouldn\'t draw whom ', h('span', { class: 'count' }, '(optional)')),
+      h('p', { class: 'small muted' }, 'Couples, roommates or siblings who already buy for each other? Pair them here and the draw keeps them apart.'),
+      g.exclusions.length ? h('ul', { class: 'people' }, g.exclusions.map(([x, y], i) => h('li', {},
+        h('span', {}, `${nameOf(x)} ↔ ${nameOf(y)}`),
+        g.drawn ? null : h('button', { class: 'link', type: 'button', onclick: async (e) => {
+          e.target.disabled = true;
+          try { await saveExclusions(g.exclusions.filter((_, j) => j !== i)); } catch (err) { toast(err.message, true); e.target.disabled = false; }
+        } }, 'Remove')))) : null,
+      g.drawn || g.members.length < 2 ? null : h('div', { class: 'row', style: 'margin-top:12px;grid-template-columns:1fr 1fr auto;align-items:center' }, a, b, addBtn));
+
+    let drawCard;
+    if (!g.drawn) {
+      const drawBtn = h('button', { type: 'button', disabled: g.members.length < 3 }, 'Draw names 🎁');
+      drawBtn.addEventListener('click', busy(drawBtn, async () => {
+        const missing = g.members.filter((m) => !m.hasWishlist).length;
+        if (!confirm(`Draw names for ${g.members.length} people?${missing ? `\n\n${missing} still have no wishlist (they can add one after the draw).` : ''}\n\nAfter the draw, new people can't join unless you reset.`)) return;
+        await api('POST', `/groups/${gid}/draw`, null, adminHeader(gid));
+        toast('Names drawn! Tell everyone to open their page. 🎉');
+        reload();
+      }));
+      drawCard = h('div', { class: 'card' }, h('h2', {}, '4. Draw names'),
+        h('p', { class: 'small muted' }, 'When everyone has joined, draw names. Each person opens their own link to see their match. You won\'t see anyone\'s match, so you get to be surprised too.'),
+        h('div', { class: 'actions' }, drawBtn));
+    } else {
+      const pct = Math.round((g.giftsReady / g.members.length) * 100);
+      const resetBtn = h('button', { class: 'secondary', type: 'button' }, 'Reset draw');
+      resetBtn.addEventListener('click', busy(resetBtn, async () => {
+        if (!confirm('Reset the draw? Everyone\'s match is cleared and you\'ll need to draw again. Only do this if someone new must join.')) return;
+        await api('POST', `/groups/${gid}/reset`, null, adminHeader(gid));
+        toast('Draw reset.');
+        reload();
+      }));
+      drawCard = h('div', { class: 'card' }, h('h2', {}, '4. Names are drawn ✓'),
+        h('div', { class: 'banner good' }, 'Everyone can now open their page to unwrap their match. Remind them to use the invite link on the device they joined from.'),
+        h('p', { style: 'margin-bottom:0' }, h('b', {}, `${g.giftsReady} of ${g.members.length}`), ' gifts ready'),
+        h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('div', { style: `width:${pct}%` })),
+        h('div', { class: 'actions' }, h('button', { class: 'secondary', type: 'button', onclick: reload }, 'Refresh'), resetBtn));
+    }
+
+    render(groupTitle(g),
+      h('div', { class: 'card' }, h('h2', {}, 'You\'re the organiser 👑'),
+        h('p', { class: 'small muted', style: 'margin-top:0' }, 'Keep this organiser link safe. It\'s the only way to manage the group from another device.'),
+        copyBox(links.admin(gid), 'Organiser link'),
+        h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/g/${gid}/me` }, 'My own Secret Santa page'))),
+      inviteCard, peopleCard, exclCard, drawCard);
+  }
+
+  // ---------- router ----------
+  async function route() {
+    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    try {
+      if (parts[0] !== 'g' || !parts[1]) return homePage();
+      const gid = parts[1];
+      if (parts[2] === 'me' && parts[3]) {
+        const [memberId, memberToken] = parts[3].split('.');
+        store.set(gid, { memberId, memberToken });
+        return location.replace(`#/g/${gid}/me`);
+      }
+      if (parts[2] === 'admin' && parts[3]) {
+        store.set(gid, { adminToken: parts[3] });
+        return location.replace(`#/g/${gid}/admin`);
+      }
+      app.replaceChildren(h('div', { class: 'spinner' }, 'Loading…'));
+      if (parts[2] === 'me') return await mePage(gid);
+      if (parts[2] === 'admin') return await adminPage(gid);
+      return await joinPage(gid);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+  window.addEventListener('hashchange', route);
+  route();
+
+  // ---------- snow ----------
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const snow = document.getElementById('snow');
+    for (let i = 0; i < 40; i++) {
+      const f = h('span', { class: 'flake' }, '❄');
+      f.style.left = Math.random() * 100 + 'vw';
+      f.style.fontSize = 8 + Math.random() * 14 + 'px';
+      f.style.animationDuration = 8 + Math.random() * 12 + 's';
+      f.style.animationDelay = -Math.random() * 20 + 's';
+      f.style.setProperty('--drift', (Math.random() * 80 - 40) + 'px');
+      snow.append(f);
+    }
+  }
+})();
+</script>
+</body>
+</html>
